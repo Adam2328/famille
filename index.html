@@ -131,6 +131,7 @@ input[type=file]{max-width:100%;margin-top:6px;color:var(--ink)}
 .cols{display:flex;gap:10px;margin-top:6px}
 .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--mut)}
 .col input{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--cardo,var(--card))}
+@keyframes spin{to{transform:rotate(360deg)}}
 /* Galerie */
 .gal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .gi{position:relative;aspect-ratio:1;border-radius:12px;background:var(--soft) center/cover;overflow:hidden;cursor:pointer;border:1px solid var(--line)}
@@ -451,7 +452,7 @@ function render(){
   ensureRange();
   const tabs=[['day','Jour'],['week','Semaine'],['month','Mois'],['year','Année']];
   const body=S.view==='day'?dayView():S.view==='week'?gridHtml(weekOf(S.date),{head:true}):S.view==='month'?monthView():yearView();
-  app.innerHTML=`<header><div class="hr"><button class="ib" data-act="prev">‹</button><button class="ib" data-act="next">›</button><h1>${th.ic} ${esc(titleFor())}</h1><button class="ib t" data-act="today">Auj.</button><button class="ib" data-act="settings">⚙️</button></div>
+  app.innerHTML=`<header><div class="hr"><button class="ib" data-act="prev">‹</button><button class="ib" data-act="next">›</button><h1>${th.ic} ${esc(titleFor())}</h1><button class="ib t" data-act="today">Auj.</button><button class="ib" data-act="refresh" aria-label="Actualiser l'appli" title="Actualiser">⟳</button><button class="ib" data-act="settings">⚙️</button></div>
   <div class="seg2">${tabs.map(([v,l])=>`<button data-act="view" data-v="${v}" class="${S.view===v?'on':''}">${l}</button>`).join('')}</div></header>
   <main>${S.view!=='year'?alertsHtml():''}${body}</main>${S.view!=='year'?'<button class="fab" data-act="fab" aria-label="Ajouter">+</button>':''}`;
   const g=document.querySelector('.gbody');
@@ -622,6 +623,10 @@ async function subSync(id,quiet){const x=S.set?.subs?.[id];if(!x)return;
 function subSyncAll(){if(S.subDone||!S.set?.subs)return;S.subDone=1;
   for(const id in S.set.subs)if(Date.now()-(+ls.get('sub:'+id)||0)>3*36e5)subSync(id,true)}
 Object.assign(acts,{
+  // Recharge l'appli en vidant son cache : récupère la dernière version sans passer par le navigateur.
+  refresh:async el=>{el.disabled=true;el.style.animation='spin .8s linear infinite';
+    try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+    location.reload()},
   'color-reset':()=>{patchSet({members:{[S.me]:{colors:DEL}}});delete S.set.members[S.me].colors;render()},
   'gal-use':el=>{const img=S.gal[el.dataset.id];if(!img)return;store.patch(`families/${S.fam}/meta/bg-${S.me}`,{img});S.bg=img;applyTheme();render()},
   'gal-del':el=>{const id=el.dataset.id;if(!confirm('Supprimer cette image de la galerie pour tout le monde ?'))return;

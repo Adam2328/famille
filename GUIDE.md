@@ -11,6 +11,7 @@ Lien de l'appli : **https://adam2328.github.io/famille/**
 - Répétitions (ex. voiture chaque dimanche) : « Répéter chaque semaine » à la création.
 - Conflit voiture : un bandeau rouge prévient quand deux personnes prennent la voiture en même temps (« à voir avec maman / papa » pour les enfants).
 - Téléphone : Partager → « Sur l'écran d'accueil » (iPhone) ou « Installer l'appli » (Android).
+- **Mise à jour** : sur l'appli installée, touche le bouton ⟳ en haut pour récupérer la dernière version.
 - Hors connexion : l'appli s'ouvre et les changements partent au retour du réseau.
 
 ## 2. Apparence
