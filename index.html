@@ -22,7 +22,7 @@ header{position:sticky;top:0;z-index:8;background:var(--hdr);color:#fff;padding:
 .ib.t{width:auto;padding:0 12px;font-size:14px}
 .seg2{display:flex;background:rgba(0,0,0,.22);border-radius:10px;padding:3px;margin-top:8px}
 .seg2 button{flex:1;border:0;background:none;color:#fff;padding:7px 0;border-radius:8px;font-size:14px}
-.seg2 button.on{background:var(--card);color:var(--acc);font-weight:700}
+.seg2 button.on{background:var(--cardo,var(--card));color:var(--acc);font-weight:700}
 main{max-width:900px;margin:0 auto;padding:10px}
 .off{background:var(--acc2);color:#3a2a05;text-align:center;padding:6px;font-size:14px}
 .card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
@@ -94,10 +94,10 @@ main{max-width:900px;margin:0 auto;padding:10px}
 .meal b{display:block;font-size:13px;color:var(--mut)}.meal span{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Fenêtres */
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.sh{background:var(--card);color:var(--ink);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.sh{background:var(--cardo,var(--card));color:var(--ink);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
 .sh h3{margin:0 0 12px}
 .sh label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
-.sh input[type=text],.sh input[type=time],.sh input[type=date],.sh select,.sh textarea{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.sh input[type=text],.sh input[type=time],.sh input[type=date],.sh select,.sh textarea{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--cardo,var(--card));color:var(--ink)}
 .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .seg{display:flex;gap:8px}
 .seg label{flex:1;margin:0;color:var(--ink)}
@@ -113,7 +113,7 @@ main{max-width:900px;margin:0 auto;padding:10px}
 .new button i{display:block;font-style:normal;font-size:28px}
 .setup{max-width:420px;margin:12vh auto;padding:20px;text-align:center}
 .setup h1{color:var(--acc)}
-.setup input{width:100%;font:inherit;padding:14px;border:1px solid var(--line);border-radius:12px;margin:8px 0;text-align:center;background:var(--card);color:var(--ink)}
+.setup input{width:100%;font:inherit;padding:14px;border:1px solid var(--line);border-radius:12px;margin:8px 0;text-align:center;background:var(--cardo,var(--card));color:var(--ink)}
 .setup .pri,.setup .ghost{width:100%;margin-top:8px}
 .who{display:flex;flex-direction:column;gap:8px;margin:16px 0}
 .who button{padding:16px;font-size:18px;border-radius:14px;border:2px solid var(--line);background:var(--card)}
@@ -126,6 +126,8 @@ main{max-width:900px;margin:0 auto;padding:10px}
 .th b{display:block;padding:8px 10px;font-size:13px;line-height:1.25}
 .th.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .th.on b::after{content:' ✓'}
+input[type=file]{max-width:100%;margin-top:6px;color:var(--ink)}
+.card,.mg,.gwrap,.ym{backdrop-filter:blur(3px)}
 /* Année */
 .yg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .ym{background:var(--card);border-radius:14px;padding:8px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
@@ -230,14 +232,18 @@ function applyTheme(){const {t,mode}=themeState();
   const a=t.acc,a3=t.acc3||a;let v;
   if(dark)v={bg:mix('#0c0f10',a,.14),card:mix('#171c1e',a,.10),line:mix('#2b3235',a,.18),ink:'#eaf0ee',mut:'#9aa8a3',acc:mix(a,'#ffffff',.32),acc2:t.acc2,hdr:`linear-gradient(135deg,${mix(a,'#000000',.45)},${mix(a3,'#000000',.45)})`,soft:mix('#171c1e','#ffffff',.1),okbg:'#16372a',okfg:'#7fe0a8',nobg:'#40201b',nofg:'#ff9b8a',noline:'#6b342b'};
   else v={bg:t.bg,card:'#ffffff',line:mix(t.bg,'#000000',.09),ink:'#1d2623',mut:'#6f7b76',acc:a,acc2:t.acc2,hdr:`linear-gradient(135deg,${a},${a3})`,soft:mix(t.bg,'#000000',.06),okbg:'#dff3e7',okfg:'#1d6b40',nobg:'#fbe3dd',nofg:'#9b3523',noline:'#e9b4a8'};
+  v.cardo=v.card;if(S.bg)v.card=`color-mix(in srgb,${v.card} 80%,transparent)`;
   const r=document.documentElement.style;Object.entries(v).forEach(([k,x])=>r.setProperty('--'+k,x));
+  const bs=document.body.style;
+  if(S.bg){const veil=dark?'rgba(0,0,0,.45)':'rgba(255,255,255,.35)';bs.backgroundImage=`linear-gradient(${veil},${veil}),url("${S.bg}")`;bs.backgroundSize='cover';bs.backgroundAttachment='fixed';bs.backgroundPosition='center'}
+  else{bs.backgroundImage='';bs.backgroundSize='';bs.backgroundAttachment='';bs.backgroundPosition=''}
   r.setProperty('--fh',t.font||'inherit');r.setProperty('--pat',patUrl(t.pat,dark));r.colorScheme=dark?'dark':'light';
   const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=dark?mix(a,'#000000',.45):a;
   return t}
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{applyTheme()});
 
 /* ============ État ============ */
-const S={unlocked:false,fam:ls.get('fam'),me:ls.get('me'),date:todayStr(),view:ls.get('view')||'month',back:'month',set:null,days:{},rangeKey:null,rangeUnsub:null,setUnsub:null,fresh:true};
+const S={bg:null,bgKey:null,bgUnsub:null,unlocked:false,fam:ls.get('fam'),me:ls.get('me'),date:todayStr(),view:ls.get('view')||'month',back:'month',set:null,days:{},rangeKey:null,rangeUnsub:null,setUnsub:null,fresh:true};
 const members=()=>entries(S.set?.members).sort((a,b)=>(a.n||0)-(b.n||0));
 const mem=id=>members().find(m=>m.id===id);
 const mcolor=id=>COLORS[Math.max(0,members().findIndex(m=>m.id===id))%COLORS.length];
@@ -246,6 +252,20 @@ const chores=()=>entries(S.set?.chores);
 
 function patchDay(d,p){store.patch(P.day(d),p);if(cloud){S.days[d]=deepMerge(JSON.parse(JSON.stringify(S.days[d]||{})),p);render()}}
 function patchSet(p){store.patch(P.set(),p)}
+
+/* ============ Fond d'écran personnel ============ */
+function watchBg(){const k=S.fam&&S.me&&S.unlocked?`${S.fam}|${S.me}`:null;if(k===S.bgKey)return;
+  if(S.bgUnsub){S.bgUnsub();S.bgUnsub=null}S.bgKey=k;S.bg=null;
+  if(k)S.bgUnsub=store.sub(`families/${S.fam}/meta/bg-${S.me}`,v=>{const n=v.img||null;if(n!==S.bg){S.bg=n;applyTheme()}})}
+async function setBg(file){const url=URL.createObjectURL(file),img=new Image();
+  try{await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=url});
+    let max=1000,q=.6,data='';
+    for(let i=0;i<5;i++){const sc=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      data=c.toDataURL('image/jpeg',q);if(data.length<350000)break;max*=.8;q-=.07}
+    if(data.length>=600000){alert('Image trop lourde, essayez-en une autre.');return}
+    store.patch(`families/${S.fam}/meta/bg-${S.me}`,{img:data});S.bg=data;applyTheme()
+  }catch(e){alert("Impossible de lire cette image.")}finally{URL.revokeObjectURL(url)}}
 
 /* ============ Plages de dates ============ */
 const monthGrid=d=>{const p=parse(d),first=new Date(p.getFullYear(),p.getMonth(),1),off=(first.getDay()+6)%7,st=addDays(iso(first),-off);return Array.from({length:42},(_,i)=>addDays(st,i))};
@@ -369,6 +389,8 @@ function settingsView(){
   <div class="card"><h2>Apparence</h2>
     <div class="chips" style="margin-top:0">${[['light','☀️ Clair'],['dark','🌙 Sombre'],['auto','🔄 Auto']].map(([m,l])=>`<button class="chip ${themeState().mode===m?'on':''}" data-act="mode" data-v="${m}">${l}</button>`).join('')}</div>
     <div class="note">Le thème est lié à votre prénom : vous le retrouvez sur tous vos appareils.</div>
+    <div class="row" style="cursor:default;margin-top:12px"><span class="grow"><b>Mon fond d'écran</b><div class="sub">${S.bg?'Image personnalisée':'Aucun'}</div></span>${S.bg?'<button class="link" data-act="bg-clear">Retirer</button>':''}</div>
+    <input type="file" id="bgfile" accept="image/*"><div class="note">Choisissez l'image que vous voulez (One Piece, un joueur, un webtoon…). Elle reste liée à votre prénom et ne s'affiche que chez vous.</div>
     <div class="themes">${THEMES.map(t=>`<button class="th ${themeState().t.id===t.id?'on':''}" data-act="theme" data-id="${t.id}" style="--a:${t.acc};--c:${t.acc3||t.acc2}"><span class="sw"><i>${t.ic}</i></span><b>${esc(t.n)}</b></button>`).join('')}</div></div>
   <div class="card"><h2>Famille<button class="link" data-act="member-add">+ Membre</button></h2>${members().map(m=>`<div class="row" data-act="member-edit" data-id="${m.id}"><span class="dot" style="background:${mcolor(m.id)}"></span><span class="grow">${esc(m.name)}</span><span class="link">Modifier</span></div>`).join('')}</div>
   <div class="card"><h2>Tâches récurrentes<button class="link" data-act="chore-add">+ Tâche</button></h2>${chores().filter(c=>!c.date).map(c=>`<div class="row" data-act="chore-edit" data-id="${c.id}"><span class="grow">${esc(c.name)}<div class="sub">${(c.days||[]).length===7?'Tous les jours':(c.days||[]).map(d=>DJC[d]).join(', ')} · ${(c.rot||[]).map(mname).join(' → ')||'sans rotation'}</div></span><span class="link">Modifier</span></div>`).join('')||'<div class="sub">Aucune</div>'}</div>
@@ -387,7 +409,7 @@ function titleFor(){const p=parse(S.date);
   if(S.view==='month')return`${MOIS[p.getMonth()]} ${p.getFullYear()}`;
   return String(p.getFullYear())}
 function render(){
-  const th=applyTheme();
+  watchBg();const th=applyTheme();
   if(!S.fam||!S.me||!S.set||!S.unlocked||!mem(S.me)){return renderSetup()}
   const sc=window.scrollY;
   if(S.view==='set'){
@@ -455,6 +477,7 @@ const closeOv=el=>el.closest('.ov')?.remove();
 const acts={
   view:el=>{S.view=el.dataset.v;ls.set('view',S.view);S.fresh=true;render()},
   settings:()=>{S.back=S.view;S.view='set';render()},
+  'bg-clear':()=>{store.patch(`families/${S.fam}/meta/bg-${S.me}`,{img:DEL});S.bg=null;applyTheme();render()},
   theme:el=>{patchSet({members:{[S.me]:{theme:el.dataset.id}}});S.set.members[S.me].theme=el.dataset.id;render()},
   mode:el=>{patchSet({members:{[S.me]:{mode:el.dataset.v}}});S.set.members[S.me].mode=el.dataset.v;render()},
   back:()=>{S.view=S.back||'month';S.fresh=true;render()},
@@ -531,6 +554,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 
 /* ============ Import .ics ============ */
 document.addEventListener('change',async e=>{
+  if(e.target.id==='bgfile'&&e.target.files[0]){await setBg(e.target.files[0]);e.target.value='';render();return}
   if(e.target.id!=='ics'||!e.target.files[0])return;
   const txt=await e.target.files[0].text();let n=0;
   const t=txt.replace(/\r?\n[ \t]/g,'');
