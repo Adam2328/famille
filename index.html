@@ -196,6 +196,7 @@ const store={
   }
 };
 window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('fd:')){const path=e.key.slice(3);let v={};try{v=JSON.parse(e.newValue||'{}')}catch(_){}(localSubs[path]||[]).forEach(f=>f(v));emitRange()}});
+const FAM='famille-rouas'; // une seule famille : pas de code à saisir
 const P={day:d=>`families/${S.fam}/days/${d}`,set:()=>`families/${S.fam}/meta/settings`};
 
 /* ============ Thèmes (direction artistique) ============ */
@@ -243,7 +244,7 @@ function applyTheme(){const {t,mode}=themeState();
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{applyTheme()});
 
 /* ============ État ============ */
-const S={bg:null,bgKey:null,bgUnsub:null,unlocked:false,fam:ls.get('fam'),me:ls.get('me'),date:todayStr(),view:ls.get('view')||'month',back:'month',set:null,days:{},rangeKey:null,rangeUnsub:null,setUnsub:null,fresh:true};
+const S={bg:null,bgKey:null,bgUnsub:null,unlocked:false,fam:FAM,me:ls.get('me'),date:todayStr(),view:ls.get('view')||'month',back:'month',set:null,days:{},rangeKey:null,rangeUnsub:null,setUnsub:null,fresh:true};
 const members=()=>entries(S.set?.members).sort((a,b)=>(a.n||0)-(b.n||0));
 const mem=id=>members().find(m=>m.id===id);
 const mcolor=id=>COLORS[Math.max(0,members().findIndex(m=>m.id===id))%COLORS.length];
@@ -395,10 +396,13 @@ function settingsView(){
   <div class="card"><h2>Famille<button class="link" data-act="member-add">+ Membre</button></h2>${members().map(m=>`<div class="row" data-act="member-edit" data-id="${m.id}"><span class="dot" style="background:${mcolor(m.id)}"></span><span class="grow">${esc(m.name)}</span><span class="link">Modifier</span></div>`).join('')}</div>
   <div class="card"><h2>Tâches récurrentes<button class="link" data-act="chore-add">+ Tâche</button></h2>${chores().filter(c=>!c.date).map(c=>`<div class="row" data-act="chore-edit" data-id="${c.id}"><span class="grow">${esc(c.name)}<div class="sub">${(c.days||[]).length===7?'Tous les jours':(c.days||[]).map(d=>DJC[d]).join(', ')} · ${(c.rot||[]).map(mname).join(' → ')||'sans rotation'}</div></span><span class="link">Modifier</span></div>`).join('')||'<div class="sub">Aucune</div>'}</div>
   <div class="card"><h2>Répétitions</h2>${recs().map(r=>`<div class="row" data-act="rec-open" data-id="${r.id}"><span class="grow">${esc(r.kind==='car'?'🚗 '+mname(r.who):r.title)}<div class="sub">${r.days.map(d=>DJC[d]).join(', ')}</div></span><span class="link">Voir</span></div>`).join('')||'<div class="sub">Aucune. Ajoutez-en depuis une voiture ou un événement (« Répéter chaque semaine »).</div>'}</div>
-  <div class="card"><h2>Partager</h2><button class="pri" data-act="share" style="width:100%">Copier le lien d'invitation</button><div class="note">Envoyez ce lien : la personne l'ouvre, choisit son prénom et crée son mot de passe. Sur téléphone : « Ajouter à l'écran d'accueil ».</div></div>
-  <div class="card"><h2>Importer un agenda</h2><input type="file" id="ics" accept=".ics,text/calendar"><div class="note">Exportez votre agenda (Google, Apple, Outlook) en fichier .ics puis choisissez-le ici. Les événements sont ajoutés aux jours concernés.</div></div>
-  ${cloud?'':'<div class="card"><b>Mode démo</b><div class="note">Les données restent sur cet appareil.</div></div>'}
-  <div class="note" style="text-align:center">Code famille : ${esc(S.fam)}</div>`;
+  <div class="card"><h2>Partager</h2><button class="pri" data-act="share" style="width:100%">Copier le lien d'invitation</button><div class="note">Envoyez ce lien : la personne l'ouvre, choisit son prénom et crée son mot de passe (aucun code à saisir). Sur téléphone : « Ajouter à l'écran d'accueil ».</div></div>
+  <div class="card"><h2>Importer un agenda</h2>
+    ${entries(S.set?.subs).map(x=>`<div class="row" style="cursor:default"><span class="grow">📅 ${esc(x.name)}<div class="sub">de ${esc(mname(x.who))}${x.last?' · synchronisé '+esc(new Date(x.last).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''}</div></span><button class="link" data-act="sub-sync" data-id="${x.id}">Actualiser</button> <button class="link" data-act="sub-del" data-id="${x.id}">✕</button></div>`).join('')}
+    <input type="url" id="suburl" placeholder="Collez ici le lien de votre agenda" style="width:100%;margin-top:8px"><button class="pri" data-act="sub-add" style="width:100%;margin-top:8px">S'abonner à cet agenda</button>
+    <div class="note"><b>Google Agenda :</b> ⚙️ Paramètres → cliquez sur votre agenda → « Intégrer l'agenda » → copiez l'<b>adresse secrète au format iCal</b> (à faire sur ordinateur). Apple et Outlook ont aussi un lien « .ics ». L'agenda se met à jour tout seul.</div>
+    <div class="note">Sinon, importez un fichier .ics :</div><input type="file" id="ics" accept=".ics,text/calendar"></div>
+  ${cloud?'':'<div class="card"><b>Mode démo</b><div class="note">Les données restent sur cet appareil.</div></div>'}`;
 }
 
 /* ============ Rendu ============ */
@@ -410,7 +414,7 @@ function titleFor(){const p=parse(S.date);
   return String(p.getFullYear())}
 function render(){
   watchBg();const th=applyTheme();
-  if(!S.fam||!S.me||!S.set||!S.unlocked||!mem(S.me)){return renderSetup()}
+  if(!S.me||!S.set||!S.unlocked||!mem(S.me)){return renderSetup()}
   const sc=window.scrollY;
   if(S.view==='set'){
     app.innerHTML=`<header><div class="hr"><button class="ib" data-act="back">‹</button><h1>Réglages</h1></div></header><main>${settingsView()}</main>`;
@@ -429,11 +433,6 @@ function render(){
 
 /* ============ Installation / démarrage ============ */
 function renderSetup(){
-  if(!S.fam){
-    app.innerHTML=`<div class="setup"><h1>🏠 Famille</h1><p>Agenda partagé : qui est là, repas, voiture, tâches.</p>
-    <button class="pri" data-act="create">Créer ma famille</button>
-    <p class="note">ou rejoindre avec un code :</p><input id="code" placeholder="Code famille" autocapitalize="off"><button class="ghost" data-act="join">Rejoindre</button></div>`;return;
-  }
   if(!S.set){app.innerHTML='<div class="setup"><p>Chargement…</p></div>';return}
   if(S.me&&mem(S.me)){
     const m=mem(S.me),has=!!m.pw;
@@ -444,20 +443,18 @@ function renderSetup(){
   app.innerHTML=`<div class="setup"><h1>Qui êtes-vous ?</h1><div class="who">${members().map(m=>`<button data-act="iam" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
     <input id="newname" placeholder="Mon prénom (si absent)"><button class="pri" data-act="iam-new">C'est moi</button></div>`;
 }
+// Premier lancement de la famille : prénoms et tâches de départ (ids fixes, donc sans doublon si deux appareils s'en chargent).
+function seedFamily(){
+  const chores={};
+  [['Vaisselle',[0,1,2,3,4,5,6]],['Chaussettes et caleçons',[1]],['Sortir les poubelles',[2,5]]].forEach(([name,days],i)=>chores['c'+i]={name,days,rot:[]});
+  const members={};['Gilles','Stéphanie','Adam','Harry','Alan'].forEach((name,i)=>members['m'+i]={name,n:i,theme:DEFAULT_THEME[name.toLowerCase()]});
+  store.patch(P.set(),{chores,members});return{members,chores}}
 function startFamily(){
   if(S.setUnsub)S.setUnsub();
   if(S.rangeUnsub){S.rangeUnsub();S.rangeUnsub=null}S.rangeKey=null;S.days={};
   S.set=null;
-  S.setUnsub=store.sub(P.set(),v=>{S.set=Object.assign({members:{},chores:{}},v);render()});
+  S.setUnsub=store.sub(P.set(),v=>{if(!Object.keys(v.members||{}).length&&navigator.onLine)v=seedFamily();S.set=Object.assign({members:{},chores:{}},v);render();if(S.unlocked)subSyncAll()});
   render();
-}
-function createFamily(){
-  S.fam=uid()+uid()+uid();ls.set('fam',S.fam);
-  const chores={};
-  [['Vaisselle',[0,1,2,3,4,5,6]],['Chaussettes et caleçons',[1]],['Sortir les poubelles',[2,5]]].forEach(([name,days])=>chores[uid()]={name,days,rot:[]});
-  const members={};['Gilles','Stéphanie','Adam','Harry','Alan'].forEach((name,i)=>members[uid()]={name,n:i,theme:DEFAULT_THEME[name.toLowerCase()]});
-  S.set={members,chores};
-  store.patch(P.set(),{chores,members});startFamily();
 }
 
 /* ============ Fenêtres ============ */
@@ -490,8 +487,6 @@ const acts={
   'new-ev':el=>{closeOv(el);evSheet()},
   'new-car':el=>{closeOv(el);carSheet()},
   'new-pres':el=>{closeOv(el);acts.pres({dataset:{id:S.me}})},
-  create:createFamily,
-  join:()=>{const c=document.getElementById('code').value.trim();if(!c)return;S.fam=c;ls.set('fam',c);startFamily()},
   iam:el=>{S.me=el.dataset.id;ls.set('me',S.me);render()},
   'iam-new':()=>{const n=document.getElementById('newname').value.trim();if(!n)return;const id=uid();patchSet({members:{[id]:{name:n,n:Date.now()}}});S.me=id;ls.set('me',id);S.set.members[id]={name:n,n:Date.now()};render()},
   switch:()=>{S.me=null;S.unlocked=false;ls.del('me');S.view=ls.get('view')||'month';render()},
@@ -500,7 +495,7 @@ const acts={
     if(m.pw){if(await hashPw(p1,m.pw.s)!==m.pw.h){err.textContent='Mot de passe incorrect';return}}
     else{if(p1!==$('pw2').value){err.textContent='Les deux mots de passe sont différents';return}
       const salt=uid()+uid(),pw={s:salt,h:await hashPw(p1,salt)};patchSet({members:{[S.me]:{pw}}});S.set.members[S.me].pw=pw}
-    S.unlocked=true;S.fresh=true;render()},
+    S.unlocked=true;S.fresh=true;render();subSyncAll()},
   'pw-reset':el=>{const id=el.dataset.id;if(!confirm('Réinitialiser le mot de passe de '+mname(id)+' ? Il en créera un nouveau à sa prochaine connexion.'))return;patchSet({members:{[id]:{pw:DEL}}});if(S.set.members[id])delete S.set.members[id].pw;closeOv(el)},
   pres:el=>{const id=el.dataset.id,p=(S.days[S.date]?.pres||{})[id]||{};
     sheet(mname(id)+' · '+fmtDate(S.date),`<div class="seg"><label><input type="radio" name="s" value="in" ${p.s==='in'?'checked':''}><span>À la maison</span></label><label><input type="radio" name="s" value="out" ${p.s==='out'?'checked':''}><span>Absent</span></label></div>
@@ -528,7 +523,7 @@ const acts={
   'member-edit':el=>{const id=el.dataset.id;sheet('Modifier',`<label>Prénom</label><input type="text" name="n" value="${esc(mname(id))}" required>${mem(id)?.pw?`<button type="button" class="link" data-act="pw-reset" data-id="${id}">Réinitialiser son mot de passe</button>`:''}`,{onSave:f=>patchSet({members:{[id]:{name:f.get('n')}}}),onDelete:()=>patchSet({members:{[id]:DEL}})})},
   'chore-add':()=>choreSheet(),
   'chore-edit':el=>choreSheet(el.dataset.id),
-  share:async()=>{const url=location.origin+location.pathname+'#f='+S.fam;try{await navigator.clipboard.writeText(url);alert('Lien copié :\n'+url)}catch(e){prompt('Copiez ce lien :',url)}}
+  share:async()=>{const url=location.origin+location.pathname;try{await navigator.clipboard.writeText(url);alert('Lien copié :\n'+url)}catch(e){prompt('Copiez ce lien :',url)}}
 };
 function evOpen(id){const e={id,...S.days[S.date].ev[id]},r=e.r||{},my=r[S.me]||'';
   sheet(e.title,`<div class="sub">${esc(e.time||'Toute la journée')}${e.note?' · '+esc(e.note):''}</div><div class="sub">Créé par ${esc(mname(e.who))}</div>
@@ -552,22 +547,63 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='pw1'
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||!acts[el.dataset.act])return;
   const a=el.dataset.act;if(el.dataset.d&&!['goto','sel','gomonth'].includes(a))S.date=el.dataset.d;acts[a](el)});
 
-/* ============ Import .ics ============ */
+/* ============ Import .ics (fichier ou lien) ============ */
+const RELAY='https://tiny-lake-be27.rouas-adam.workers.dev/';
+const WD=['SU','MO','TU','WE','TH','FR','SA'];
+const hash=t=>{let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)};
+function icsParse(txt){const t=txt.replace(/\r?\n[ \t]/g,''),out=[];
+  for(const blk of t.split('BEGIN:VEVENT').slice(1)){
+    const g=k=>{const m=blk.match(new RegExp('^'+k+'[^:\\n]*:(.*)$','mi'));return m?m[1].trim().replace(/\r/g,''):''};
+    const m=g('DTSTART').match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d))?(Z)?/);if(!m||/^STATUS:CANCELLED/mi.test(blk))continue;
+    let date=`${m[1]}-${m[2]}-${m[3]}`,time='';
+    if(m[4]){if(m[6]){const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]));date=iso(d);time=pad(d.getHours())+':'+pad(d.getMinutes())}else time=m[4]+':'+m[5]}
+    const title=g('SUMMARY').replace(/\\,/g,',').replace(/\\n/gi,' ').replace(/\\;/g,';')||'Sans titre';
+    const ex=new Set([...blk.matchAll(/^EXDATE[^:\n]*:(.*)$/gmi)].flatMap(x=>x[1].split(',').map(v=>v.slice(0,8))));
+    out.push({uid:g('UID')||title+date,date,time,title,rr:g('RRULE'),ex})}
+  return out}
+// Dates d'un événement dans [lo,hi]. ponytail: pas de BYDAY avec rang (ex. « 2e lundi »), mensuel = même jour du mois.
+function icsDates(e,lo,hi){
+  if(!e.rr)return[e.date];
+  const r=Object.fromEntries(e.rr.split(';').map(x=>x.split('=')));const iv=+r.INTERVAL||1,max=r.COUNT?+r.COUNT:1e9;
+  const until=r.UNTIL?`${r.UNTIL.slice(0,4)}-${r.UNTIL.slice(4,6)}-${r.UNTIL.slice(6,8)}`:'9999';
+  const d0=parse(e.date),by=r.BYDAY?r.BYDAY.split(',').map(x=>WD.indexOf(x.slice(-2))):[d0.getDay()];
+  const wk0=new Date(d0);wk0.setDate(d0.getDate()-((d0.getDay()+6)%7));
+  const out=[];let n=0;const end=hi<until?hi:until;
+  for(let i=0;i<8000;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const ds=iso(d);if(ds>end||n>=max)break;
+    let ok=false;
+    if(r.FREQ==='DAILY')ok=i%iv===0;
+    else if(r.FREQ==='WEEKLY')ok=by.includes(d.getDay())&&Math.floor((d-wk0)/6048e5)%iv===0;
+    else if(r.FREQ==='MONTHLY')ok=d.getDate()===d0.getDate()&&((d.getFullYear()-d0.getFullYear())*12+d.getMonth()-d0.getMonth())%iv===0;
+    else if(r.FREQ==='YEARLY')ok=d.getMonth()===d0.getMonth()&&d.getDate()===d0.getDate()&&(d.getFullYear()-d0.getFullYear())%iv===0;
+    else return[e.date];
+    if(!ok)continue;n++;if(ds>=lo&&!e.ex.has(ds.replace(/-/g,'')))out.push(ds)}
+  return out}
+function icsImport(txt,who,tag){
+  const lo=addDays(todayStr(),-30),hi=addDays(todayStr(),400),days={};let n=0;
+  for(const e of icsParse(txt))for(const d of icsDates(e,lo,hi)){
+    if(!e.rr&&tag==='sub'&&(d<lo||d>hi))continue;
+    (days[d]=days[d]||{})['x'+hash(tag+e.uid)+d.replace(/-/g,'')+hash(e.time)]={title:e.title,time:e.time,who,r:{[who]:'y'},note:'importé'};n++}
+  for(const d in days){store.patch(P.day(d),{ev:days[d]});if(cloud)S.days[d]=deepMerge(JSON.parse(JSON.stringify(S.days[d]||{})),{ev:days[d]})}
+  render();return n}
+async function subSync(id,quiet){const x=S.set?.subs?.[id];if(!x)return;
+  try{const r=await fetch(RELAY+'?u='+encodeURIComponent(x.url));const t=await r.text();
+    if(!r.ok||!t.includes('BEGIN:VCALENDAR'))throw new Error(r.status===403?'adresse non reconnue (Google, Outlook ou iCloud uniquement)':'lien illisible ou agenda privé');
+    const n=icsImport(t,x.who,'sub'),last=Date.now();patchSet({subs:{[id]:{last}}});S.set.subs[id].last=last;ls.set('sub:'+id,String(last));render();
+    if(!quiet)alert(n+' événement(s) synchronisé(s)')}
+  catch(e){if(!quiet)alert('Synchronisation impossible : '+e.message)}}
+function subSyncAll(){if(S.subDone||!S.set?.subs)return;S.subDone=1;
+  for(const id in S.set.subs)if(Date.now()-(+ls.get('sub:'+id)||0)>3*36e5)subSync(id,true)}
+Object.assign(acts,{
+  'sub-add':()=>{const u=($('suburl').value||'').trim().replace(/^webcal:/,'https:');
+    if(!/^https:\/\/.+/.test(u))return alert('Collez le lien complet de l\'agenda (il commence par https://).');
+    const id=uid(),x={url:u,name:'Agenda '+(Object.keys(S.set.subs||{}).length+1),who:S.me,n:Date.now()};
+    patchSet({subs:{[id]:x}});(S.set.subs=S.set.subs||{})[id]=x;subSync(id)},
+  'sub-sync':el=>subSync(el.dataset.id),
+  'sub-del':el=>{if(!confirm('Se désabonner ? Les événements déjà importés restent dans le calendrier.'))return;patchSet({subs:{[el.dataset.id]:DEL}});delete S.set.subs[el.dataset.id];render()}});
 document.addEventListener('change',async e=>{
   if(e.target.id==='bgfile'&&e.target.files[0]){await setBg(e.target.files[0]);e.target.value='';render();return}
   if(e.target.id!=='ics'||!e.target.files[0])return;
-  const txt=await e.target.files[0].text();let n=0;
-  const t=txt.replace(/\r?\n[ \t]/g,'');
-  for(const blk of t.split('BEGIN:VEVENT').slice(1)){
-    const g=k=>{const m=blk.match(new RegExp('^'+k+'[^:\\n]*:(.*)$','mi'));return m?m[1].trim().replace(/\r/g,''):''};
-    const s=g('DTSTART');if(!s)continue;const m=s.match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d))?(Z)?/);if(!m)continue;
-    let date=`${m[1]}-${m[2]}-${m[3]}`,time='';
-    if(m[4]){if(m[6]){const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]));date=iso(d);time=pad(d.getHours())+':'+pad(d.getMinutes())}else time=m[4]+':'+m[5]}
-    const title=g('SUMMARY').replace(/\\,/g,',').replace(/\\n/g,' ').replace(/\\;/g,';')||'Sans titre';
-    patchDay(date,{ev:{[uid()]:{title,time,who:S.me,r:{[S.me]:'y'},note:'importé'}}});n++;
-  }
-  alert(n+' événement(s) importé(s)');e.target.value='';
-});
+  const n=icsImport(await e.target.files[0].text(),S.me,'file');alert(n+' événement(s) importé(s)');e.target.value=''});
 
 /* ============ Hors connexion + démarrage ============ */
 const offBar=document.getElementById('off');
@@ -576,8 +612,6 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.s
 
 function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
 async function boot(){
-  const h=location.hash.match(/f=([\w-]+)/);
-  if(h){S.fam=h[1];ls.set('fam',S.fam);if(S.fam!==ls.get('fam_prev')){S.me=null;ls.del('me')}ls.set('fam_prev',S.fam);history.replaceState(null,'',location.pathname)}
   if(cloud){
     const v='10.12.2';
     await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`);
@@ -585,7 +619,7 @@ async function boot(){
     firebase.initializeApp(cfg);fsdb=firebase.firestore();
     try{await fsdb.enablePersistence({synchronizeTabs:true})}catch(e){}
   }
-  if(S.fam)startFamily();else render();
+  startFamily();
 }
 boot().catch(e=>{app.innerHTML='<div class="setup"><p>Impossible de démarrer (connexion ?).</p></div>';console.error(e)});
 </script>
