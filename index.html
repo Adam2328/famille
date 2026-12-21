@@ -119,7 +119,7 @@ window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('fd:')){const p
 const P={day:d=>`families/${S.fam}/days/${d}`,set:()=>`families/${S.fam}/meta/settings`};
 
 /* ============ État ============ */
-const S={fam:ls.get('fam'),me:ls.get('me'),date:todayStr(),tab:'day',set:null,days:{},subs:{},setUnsub:null};
+const S={unlocked:false,fam:ls.get('fam'),me:ls.get('me'),date:todayStr(),tab:'day',set:null,days:{},subs:{},setUnsub:null};
 const members=()=>entries(S.set?.members).sort((a,b)=>(a.n||0)-(b.n||0));
 const mem=id=>members().find(m=>m.id===id);
 const mcolor=id=>COLORS[Math.max(0,members().findIndex(m=>m.id===id))%COLORS.length];
@@ -145,10 +145,16 @@ function assignee(c,date,day){
 const evYes=e=>Object.keys(e.r||{}).filter(id=>e.r[id]==='y'&&mem(id));
 const evWho=e=>{const y=evYes(e).map(mname);return y.length?y.join(', '):(e.who?mname(e.who):'Personne')};
 
+/* ============ Mot de passe (haché PBKDF2, comparé côté appareil) ============ */
+const hashPw=async(pw,salt)=>{const enc=new TextEncoder();const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'},k,256);
+  return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const $=id=>document.getElementById(id);
+
 /* ============ Rendu ============ */
 const app=document.getElementById('app');
 function render(){
-  if(!S.fam||!S.me||!S.set){return renderSetup()}
+  if(!S.fam||!S.me||!S.set||!S.unlocked||!mem(S.me)){return renderSetup()}
   if(S.tab==='day')watchDay(S.date);
   let weekDays=[];
   if(S.tab==='week'){const d=parse(S.date);const mon=addDays(S.date,-((d.getDay()+6)%7));weekDays=Array.from({length:7},(_,i)=>addDays(mon,i));weekDays.forEach(watchDay)}
@@ -218,7 +224,13 @@ function renderSetup(){
     <p class="note">ou rejoindre avec un code :</p><input id="code" placeholder="Code famille" autocapitalize="off"><button class="ghost" data-act="join">Rejoindre</button></div>`;return;
   }
   if(!S.set){app.innerHTML='<div class="setup"><p>Chargement…</p></div>';return}
-  if(!S.me){
+  if(S.me&&mem(S.me)){
+    const m=mem(S.me),has=!!m.pw;
+    app.innerHTML=`<div class="setup"><h1>🔒 ${esc(m.name)}</h1><p>${has?'Entrez votre mot de passe':'Première visite : créez votre mot de passe'}</p>
+    <input type="password" id="pw1" placeholder="Mot de passe" autocomplete="${has?'current-password':'new-password'}">${has?'':'<input type="password" id="pw2" placeholder="Répétez le mot de passe" autocomplete="new-password">'}
+    <div class="note" id="pwerr" style="color:var(--no);min-height:18px"></div><button class="pri" data-act="unlock">${has?'Entrer':'Créer et entrer'}</button><button class="ghost" data-act="switch">Ce n'est pas moi</button></div>`;return;
+  }
+  if(!S.me||!mem(S.me)){
     app.innerHTML=`<div class="setup"><h1>Qui êtes-vous ?</h1><div class="who">${members().map(m=>`<button data-act="iam" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
     <input id="newname" placeholder="Mon prénom (si absent)"><button class="pri" data-act="iam-new">C'est moi</button></div>`;
   }
@@ -261,7 +273,14 @@ const acts={
   join:()=>{const c=document.getElementById('code').value.trim();if(!c)return;S.fam=c;ls.set('fam',c);startFamily()},
   iam:el=>{S.me=el.dataset.id;ls.set('me',S.me);render()},
   'iam-new':()=>{const n=document.getElementById('newname').value.trim();if(!n)return;const id=uid();patchSet({members:{[id]:{name:n,n:Date.now()}}});S.me=id;ls.set('me',id);S.set.members[id]={name:n,n:Date.now()};render()},
-  switch:()=>{S.me=null;ls.del('me');render()},
+  switch:()=>{S.me=null;S.unlocked=false;ls.del('me');render()},
+  unlock:async()=>{const m=mem(S.me),p1=$('pw1').value,err=$('pwerr');
+    if(p1.length<4){err.textContent='4 caractères minimum';return}
+    if(m.pw){if(await hashPw(p1,m.pw.s)!==m.pw.h){err.textContent='Mot de passe incorrect';return}}
+    else{if(p1!==$('pw2').value){err.textContent='Les deux mots de passe sont différents';return}
+      const salt=uid()+uid(),pw={s:salt,h:await hashPw(p1,salt)};patchSet({members:{[S.me]:{pw}}});S.set.members[S.me].pw=pw}
+    S.unlocked=true;render()},
+  'pw-reset':el=>{const id=el.dataset.id;if(!confirm('Réinitialiser le mot de passe de '+mname(id)+' ? Il en créera un nouveau à sa prochaine connexion.'))return;patchSet({members:{[id]:{pw:DEL}}});if(S.set.members[id])delete S.set.members[id].pw;el.closest('.ov').remove()},
   pres:el=>{const id=el.dataset.id,p=(S.days[S.date]?.pres||{})[id]||{};
     sheet(mname(id)+' · '+fmtDate(S.date),`<div class="seg"><label><input type="radio" name="s" value="in" ${p.s==='in'?'checked':''}><span>À la maison</span></label><label><input type="radio" name="s" value="out" ${p.s==='out'?'checked':''}><span>Absent</span></label></div>
     <label>Part à</label><input type="time" name="o" value="${p.o||''}"><label>Rentre à</label><input type="time" name="b" value="${p.b||''}"><label>Note (où ?)</label><input type="text" name="n" value="${esc(p.n||'')}">`,
@@ -282,7 +301,7 @@ const acts={
   'task-add':()=>sheet('Tâche ponctuelle',`<label>Quoi ?</label><input type="text" name="t" placeholder="Sortir les poubelles" required><label>Qui doit le faire ?</label><select name="w" required>${memberOpts('','Choisir…')}</select>`,
     {onSave:f=>{const id=uid(),w=f.get('w');patchSet({chores:{[id]:{name:f.get('t'),date:S.date,days:[],rot:w?[w]:[]}}});S.set.chores[id]={name:f.get('t'),date:S.date,days:[],rot:w?[w]:[]};render()}}),
   'member-add':()=>sheet('Nouveau membre',`<label>Prénom</label><input type="text" name="n" required>`,{onSave:f=>{const id=uid();patchSet({members:{[id]:{name:f.get('n'),n:Date.now()}}})}}),
-  'member-edit':el=>{const id=el.dataset.id;sheet('Modifier',`<label>Prénom</label><input type="text" name="n" value="${esc(mname(id))}" required>`,{onSave:f=>patchSet({members:{[id]:{name:f.get('n')}}}),onDelete:()=>patchSet({members:{[id]:DEL}})})},
+  'member-edit':el=>{const id=el.dataset.id;sheet('Modifier',`<label>Prénom</label><input type="text" name="n" value="${esc(mname(id))}" required>${mem(id)?.pw?`<button type="button" class="link" data-act="pw-reset" data-id="${id}">Réinitialiser son mot de passe</button>`:''}`,{onSave:f=>patchSet({members:{[id]:{name:f.get('n')}}}),onDelete:()=>patchSet({members:{[id]:DEL}})})},
   'chore-add':()=>choreSheet(),
   'chore-edit':el=>choreSheet(el.dataset.id),
   share:async()=>{const url=location.origin+location.pathname+'#f='+S.fam;try{await navigator.clipboard.writeText(url);alert('Lien copié :\n'+url)}catch(e){prompt('Copiez ce lien :',url)}}
@@ -303,6 +322,7 @@ function choreSheet(id){const c=id?S.set.chores[id]:{name:'',days:[0,1,2,3,4,5,6
   sheet(id?'Modifier la tâche':'Nouvelle tâche',`<label>Nom</label><input type="text" name="n" value="${esc(c.name)}" required><label>Jours</label><div class="pick">${DJC.map((d,i)=>`<label><input type="checkbox" name="d" value="${i}" ${(c.days||[]).includes(i)?'checked':''}><span>${d}</span></label>`).join('')}</div><label>Rotation (qui à tour de rôle)</label>${memberPick('r',c.rot||[])}<div class="note">Plusieurs personnes cochées = elles se relaient automatiquement. On peut toujours changer qui le fait un jour précis.</div>`,
   {onSave:f=>{const days=f.getAll('d').map(Number),rot=f.getAll('r'),k=id||uid();patchSet({chores:{[k]:{name:f.get('n'),days,rot}}});S.set.chores[k]={name:f.get('n'),days,rot};render()},onDelete:id?()=>{patchSet({chores:{[id]:DEL}});delete S.set.chores[id];render()}:null})}
 
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='pw1'||e.target.id==='pw2'))acts.unlock()});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el&&acts[el.dataset.act])acts[el.dataset.act](el)});
 
 /* ============ Import .ics ============ */
