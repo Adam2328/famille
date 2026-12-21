@@ -128,6 +128,9 @@ main{max-width:900px;margin:0 auto;padding:10px}
 .th.on b::after{content:' ✓'}
 input[type=file]{max-width:100%;margin-top:6px;color:var(--ink)}
 .card,.mg,.gwrap,.ym{backdrop-filter:blur(3px)}
+.cols{display:flex;gap:10px;margin-top:6px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--mut)}
+.col input{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--cardo,var(--card))}
 /* Galerie */
 .gal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .gi{position:relative;aspect-ratio:1;border-radius:12px;background:var(--soft) center/cover;overflow:hidden;cursor:pointer;border:1px solid var(--line)}
@@ -232,11 +235,11 @@ function patUrl(pat,dark){const e=pat,pos=[[10,38,26],[88,64,22],[40,118,20],[11
   const t=pos.map(([x,y,f],i)=>`<text x='${x}' y='${y}' font-size='${f}'>${e[i%e.length]}</text>`).join('');
   const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><g opacity='${dark?.09:.12}'>${t}</g></svg>`;
   return`url("data:image/svg+xml,${encodeURIComponent(svg)}")`}
-function themeState(){const m=S.set&&S.me&&S.set.members&&S.set.members[S.me];let id,mode;
-  if(m){id=m.theme||DEFAULT_THEME[(m.name||'').toLowerCase()]||'classic';mode=m.mode||'auto';ls.set('theme',id);ls.set('mode',mode)}
-  else{id=ls.get('theme')||'classic';mode=ls.get('mode')||'auto'}
-  return{t:THEMES.find(x=>x.id===id)||THEMES[0],mode}}
-function applyTheme(){const {t,mode}=themeState();
+function themeState(){const m=S.set&&S.me&&S.set.members&&S.set.members[S.me];let id,mode,cc;
+  if(m){id=m.theme||DEFAULT_THEME[(m.name||'').toLowerCase()]||'classic';mode=m.mode||'auto';cc=m.colors||{};ls.set('theme',id);ls.set('mode',mode);ls.set('cc',JSON.stringify(cc))}
+  else{id=ls.get('theme')||'classic';mode=ls.get('mode')||'auto';try{cc=JSON.parse(ls.get('cc')||'{}')}catch(e){cc={}}}
+  return{t:THEMES.find(x=>x.id===id)||THEMES[0],mode,cc}}
+function applyTheme(){const {t:t0,mode,cc}=themeState();const t={...t0,acc:cc.acc||t0.acc,acc2:cc.acc2||t0.acc2,bg:cc.bg||t0.bg,acc3:cc.acc?mix(cc.acc,'#000000',.3):t0.acc3};
   const dark=mode==='dark'||(mode==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   const a=t.acc,a3=t.acc3||a;let v;
   if(dark)v={bg:mix('#0c0f10',a,.14),card:mix('#171c1e',a,.10),line:mix('#2b3235',a,.18),ink:'#eaf0ee',mut:'#9aa8a3',acc:mix(a,'#ffffff',.32),acc2:t.acc2,hdr:`linear-gradient(135deg,${mix(a,'#000000',.45)},${mix(a3,'#000000',.45)})`,soft:mix('#171c1e','#ffffff',.1),okbg:'#16372a',okfg:'#7fe0a8',nobg:'#40201b',nofg:'#ff9b8a',noline:'#6b342b'};
@@ -415,6 +418,8 @@ function settingsView(){
     <div class="gal">${entries(S.set?.gal).map(g=>`<div class="gi" ${S.gal[g.id]?`data-act="gal-use" data-id="${g.id}" style="background-image:url('${S.gal[g.id]}')"`:''}><span>${esc(g.n)}</span>${g.by===S.me?`<button class="x" data-act="gal-del" data-id="${g.id}" aria-label="Supprimer">✕</button>`:''}</div>`).join('')||'<div class="sub">Vide pour l\'instant.</div>'}</div>
     <input type="file" id="galfile" accept="image/*"><div class="note">Ajoutez une image à la galerie : tout le monde pourra la choisir comme fond.</div>
     ${!S.bg&&CREDITS[themeState().t.id]?(c=>`<div class="note">📷 « ${esc(c.t)} » — ${esc(c.a)}, <a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.l)}</a> (Wikimedia Commons)</div>`)(CREDITS[themeState().t.id]):''}
+    <div class="row" style="cursor:default;margin-top:12px"><span class="grow"><b>Mes couleurs</b><div class="sub">Changez les couleurs du thème choisi.</div></span>${Object.keys(themeState().cc).length?'<button class="link" data-act="color-reset">Réinitialiser</button>':''}</div>
+    <div class="cols">${[['acc','Principale'],['acc2','Accent'],['bg','Fond']].map(([k,l])=>`<label class="col"><input type="color" id="col-${k}" value="${themeState().cc[k]||themeState().t[k]}"><span>${l}</span></label>`).join('')}</div>
     <div class="themes">${THEMES.map(t=>`<button class="th ${themeState().t.id===t.id?'on':''}" data-act="theme" data-id="${t.id}" style="--a:${t.acc};--c:${t.acc3||t.acc2}"><span class="sw"><i>${t.ic}</i></span><b>${esc(t.n)}</b></button>`).join('')}</div></div>
   <div class="card"><h2>Famille<button class="link" data-act="member-add">+ Membre</button></h2>${members().map(m=>`<div class="row" data-act="member-edit" data-id="${m.id}"><span class="dot" style="background:${mcolor(m.id)}"></span><span class="grow">${esc(m.name)}</span><span class="link">Modifier</span></div>`).join('')}</div>
   <div class="card"><h2>Tâches récurrentes<button class="link" data-act="chore-add">+ Tâche</button></h2>${chores().filter(c=>!c.date).map(c=>`<div class="row" data-act="chore-edit" data-id="${c.id}"><span class="grow">${esc(c.name)}<div class="sub">${(c.days||[]).length===7?'Tous les jours':(c.days||[]).map(d=>DJC[d]).join(', ')} · ${(c.rot||[]).map(mname).join(' → ')||'sans rotation'}</div></span><span class="link">Modifier</span></div>`).join('')||'<div class="sub">Aucune</div>'}</div>
@@ -617,6 +622,7 @@ async function subSync(id,quiet){const x=S.set?.subs?.[id];if(!x)return;
 function subSyncAll(){if(S.subDone||!S.set?.subs)return;S.subDone=1;
   for(const id in S.set.subs)if(Date.now()-(+ls.get('sub:'+id)||0)>3*36e5)subSync(id,true)}
 Object.assign(acts,{
+  'color-reset':()=>{patchSet({members:{[S.me]:{colors:DEL}}});delete S.set.members[S.me].colors;render()},
   'gal-use':el=>{const img=S.gal[el.dataset.id];if(!img)return;store.patch(`families/${S.fam}/meta/bg-${S.me}`,{img});S.bg=img;applyTheme();render()},
   'gal-del':el=>{const id=el.dataset.id;if(!confirm('Supprimer cette image de la galerie pour tout le monde ?'))return;
     patchSet({gal:{[id]:DEL}});store.patch(`families/${S.fam}/meta/gal-${id}`,{img:DEL});delete S.set.gal[id];delete S.gal[id];render()}});
@@ -629,6 +635,8 @@ Object.assign(acts,{
   'sub-del':el=>{if(!confirm('Se désabonner ? Les événements déjà importés restent dans le calendrier.'))return;patchSet({subs:{[el.dataset.id]:DEL}});delete S.set.subs[el.dataset.id];render()}});
 document.addEventListener('change',async e=>{
   if(e.target.id==='bgfile'&&e.target.files[0]){await setBg(e.target.files[0]);e.target.value='';render();return}
+  if(/^col-(acc2?|bg)$/.test(e.target.id)){const k=e.target.id.slice(4),m=S.set.members[S.me];
+    patchSet({members:{[S.me]:{colors:{[k]:e.target.value}}}});m.colors={...(m.colors||{}),[k]:e.target.value};render();return}
   if(e.target.id==='galfile'&&e.target.files[0]){await galAdd(e.target.files[0]);e.target.value='';return}
   if(e.target.id!=='ics'||!e.target.files[0])return;
   const n=icsImport(await e.target.files[0].text(),S.me,'file');alert(n+' événement(s) importé(s)');e.target.value=''});

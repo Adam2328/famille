@@ -17,6 +17,7 @@ Lien de l'appli : **https://adam2328.github.io/famille/**
 Réglages → Apparence :
 - **Clair / Sombre / Auto** (suit le téléphone).
 - **Thèmes** (14) : Classique, Foot, Padel & Tennis, Pokémon, One Piece, Naruto, Attaque des Titans, Sakura, K-drama, Webtoon, Hanok, Manga, Rétro gaming, Océan. Chacun choisit le sien, il est retenu sur ton prénom.
+- **Mes couleurs** : couleur principale, accent et fond, au choix (bouton Réinitialiser pour revenir au thème).
 - **Mon fond d'écran** : importe l'image que tu veux, visible chez toi uniquement.
 - **Galerie de la famille** : images partagées. Ajoutes-en une, tout le monde peut la choisir en fond (24 max).
 - Les photos des thèmes sont libres de droit (Wikimedia Commons), crédits affichés dans Réglages.
