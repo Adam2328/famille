@@ -69,6 +69,7 @@ nav button.on{color:var(--acc);font-weight:700}
 .setup .pri,.setup .ghost{width:100%;margin-top:8px}
 .who{display:flex;flex-direction:column;gap:8px;margin:16px 0}
 .who button{padding:16px;font-size:18px;border-radius:14px;border:2px solid var(--line);background:#fff}
+.alert{background:#fbe3dd;color:#7a2a1c;border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer;border:1px solid #e9b4a8}
 .note{color:var(--mut);font-size:13px;margin-top:6px}
 </style>
 </head>
@@ -145,6 +146,31 @@ function assignee(c,date,day){
 const evYes=e=>Object.keys(e.r||{}).filter(id=>e.r[id]==='y'&&mem(id));
 const evWho=e=>{const y=evYes(e).map(mname);return y.length?y.join(', '):(e.who?mname(e.who):'Personne')};
 
+/* ============ Répétitions + conflits voiture ============ */
+const recs=()=>entries(S.set?.rec);
+const recOn=(r,d)=>d>=r.start&&(!r.end||d<=r.end)&&(r.days||[]).includes(parse(d).getDay());
+function itemsOn(kind,d){const day=S.days[d]||{};
+  const one=entries(day[kind==='car'?'cars':'ev']).map(x=>({...x,rec:0}));
+  const rc=recs().filter(r=>r.kind===kind&&recOn(r,d)&&!day.skip?.[r.id]).map(r=>({...r,rec:1}));
+  return one.concat(rc)}
+const slot=c=>[c.from||'00:00',c.to||'23:59'];
+function carConflicts(d){const cs=itemsOn('car',d),out=[];
+  for(let i=0;i<cs.length;i++)for(let j=i+1;j<cs.length;j++){if(cs[i].who===cs[j].who)continue;
+    const [a1,a2]=slot(cs[i]),[b1,b2]=slot(cs[j]);if(a1<b2&&b1<a2)out.push([cs[i],cs[j]])}
+  return out}
+function alertsHtml(){const out=[];
+  for(let i=0;i<14&&out.length<5;i++){const d=addDays(todayStr(),i);
+    carConflicts(d).forEach(([a,b])=>{const mine=a.who===S.me||b.who===S.me,o=a.who===S.me?b:a;
+      out.push(`<div class="alert" data-act="goto" data-d="${d}">⚠️ <b>Conflit voiture</b> · ${esc(fmtDate(d))}<br>${mine?'À voir avec <b>'+esc(mname(o.who))+'</b>':esc(mname(a.who))+' et '+esc(mname(b.who))}</div>`)})}
+  return out.join('')}
+const repeatPick=()=>`<label>Répéter chaque semaine (facultatif)</label><div class="pick">${DJC.map((d,i)=>`<label><input type="checkbox" name="rd" value="${i}"><span>${d}</span></label>`).join('')}</div>`;
+function createRec(kind,data,days){const rid=uid(),r={kind,...data,days,start:S.date};
+  patchSet({rec:{[rid]:r}});S.set.rec=S.set.rec||{};S.set.rec[rid]=r;render()}
+function recOpen(id){const r=S.set.rec?.[id];if(!r)return;
+  sheet(r.kind==='car'?'Voiture · '+mname(r.who):r.title,`<div class="sub">Chaque ${r.days.map(d=>DJ[d].toLowerCase()).join(', ')} · ${esc(r.from||r.time||'journée')}${r.to?' → '+esc(r.to):''}<br>depuis le ${esc(fmtDate(r.start))}</div>
+  ${recOn(r,S.date)?`<div class="btns" style="justify-content:flex-start"><button type="button" class="ghost" data-act="rec-skip" data-id="${id}">Pas ce jour-là (${esc(fmtDate(S.date))})</button></div>`:''}`,
+  {onDelete:()=>{patchSet({rec:{[id]:DEL}});delete S.set.rec[id];render()}})}
+
 /* ============ Mot de passe (haché PBKDF2, comparé côté appareil) ============ */
 const hashPw=async(pw,salt)=>{const enc=new TextEncoder();const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
   const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'},k,256);
@@ -158,12 +184,13 @@ function render(){
   if(S.tab==='day')watchDay(S.date);
   let weekDays=[];
   if(S.tab==='week'){const d=parse(S.date);const mon=addDays(S.date,-((d.getDay()+6)%7));weekDays=Array.from({length:7},(_,i)=>addDays(mon,i));weekDays.forEach(watchDay)}
-  unwatchExcept(S.tab==='week'?weekDays:[S.date]);
+  const soon=Array.from({length:14},(_,i)=>addDays(todayStr(),i));soon.forEach(watchDay);
+  unwatchExcept([...new Set([...soon,...(S.tab==='week'?weekDays:[S.date])])]);
   const title=S.tab==='day'?fmtDate(S.date):S.tab==='week'?'Semaine du '+parse(weekDays[0]||S.date).getDate()+' '+MOIS[parse(weekDays[0]||S.date).getMonth()]:'Réglages';
   const nav=S.tab!=='set';
   const sc=window.scrollY;
   app.innerHTML=`<header>${nav?'<button data-act="prev">‹</button>':'<span style="width:44px"></span>'}<h1>${esc(title)}</h1>${nav?`<button class="today" data-act="today">Auj.</button><button data-act="next">›</button>`:'<span style="width:44px"></span>'}</header>
-  <main>${S.tab==='day'?dayView():S.tab==='week'?weekView(weekDays):settingsView()}</main>
+  <main>${S.tab!=='set'?alertsHtml():''}${S.tab==='day'?dayView():S.tab==='week'?weekView(weekDays):settingsView()}</main>
   <nav>${[['day','📅','Jour'],['week','🗓️','Semaine'],['set','⚙️','Réglages']].map(([t,i,l])=>`<button data-act="tab" data-v="${t}" class="${S.tab===t?'on':''}"><b>${i}</b>${l}</button>`).join('')}</nav>`;
   window.scrollTo(0,sc);
 }
@@ -187,19 +214,19 @@ function listCard(title,addAct,items,fmt){
 }
 function dayView(){
   const day=S.days[S.date]||{};
-  const cars=entries(day.cars).sort((a,b)=>(a.from||'').localeCompare(b.from||''));
-  const evs=entries(day.ev).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+  const cars=itemsOn('car',S.date).sort((a,b)=>(a.from||'').localeCompare(b.from||''));const bad=new Set(carConflicts(S.date).flat().map(c=>c.id));
+  const evs=itemsOn('ev',S.date).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
   const cl=chores().filter(c=>choreOn(c,S.date));
   return`<div class="card"><h2>Qui est là ?</h2>${members().map(x=>`<div class="row" data-act="pres" data-id="${x.id}"><span class="dot" style="background:${mcolor(x.id)}"></span><span class="grow">${esc(x.name)}${x.id===S.me?' <span class="sub">(moi)</span>':''}</span>${presenceLabel(day.pres?.[x.id])}</div>`).join('')}</div>
   ${mealCard(day,'midi','Déjeuner')}${mealCard(day,'soir','Dîner')}
-  ${listCard('Voiture','car-add',cars,c=>`<div class="row" data-act="car-edit" data-id="${c.id}"><span class="dot" style="background:${mcolor(c.who)}"></span><span class="grow"><b>${esc(mname(c.who))}</b><div class="sub">${esc(c.note||'')}</div></span><span class="tag">${esc(c.from||'?')} → ${esc(c.to||'?')}</span></div>`)}
-  ${listCard('Événements','ev-add',evs,e=>`<div class="row" data-act="ev-open" data-id="${e.id}"><span class="dot" style="background:${mcolor(e.who)}"></span><span class="grow"><b>${esc(e.title)}</b><div class="sub">${esc(evWho(e))}${e.note?' · '+esc(e.note):''}</div></span><span class="tag ${evYes(e).length>1?'in':''}">${esc(e.time||'Journée')}${evYes(e).length>1?' · '+evYes(e).length+' 👥':''}</span></div>`)}
+  ${listCard('Voiture','car-add',cars,c=>`<div class="row" data-act="${c.rec?'rec-open':'car-edit'}" data-id="${c.id}"><span class="dot" style="background:${mcolor(c.who)}"></span><span class="grow"><b>${esc(mname(c.who))}</b><div class="sub">${esc(c.note||'')}</div></span><span class="tag ${bad.has(c.id)?'out':''}">${bad.has(c.id)?'⚠️ ':''}${c.rec?'🔁 ':''}${esc(c.from||'?')} → ${esc(c.to||'?')}</span></div>`)}
+  ${listCard('Événements','ev-add',evs,e=>`<div class="row" data-act="${e.rec?'rec-open':'ev-open'}" data-id="${e.id}"><span class="dot" style="background:${mcolor(e.who)}"></span><span class="grow"><b>${esc(e.title)}</b><div class="sub">${esc(evWho(e))}${e.note?' · '+esc(e.note):''}</div></span><span class="tag ${evYes(e).length>1?'in':''}">${e.rec?'🔁 ':''}${esc(e.time||'Journée')}${evYes(e).length>1?' · '+evYes(e).length+' 👥':''}</span></div>`)}
   <div class="card"><h2>À faire<button class="link" data-act="task-add">+ Ajouter</button></h2>${cl.length?cl.map(c=>{const who=assignee(c,S.date,day),dn=day.done?.[c.id];return`<div class="row ${dn?'done':''}"><button class="check ${dn?'on':''}" data-act="done" data-id="${c.id}">${dn?'✓':''}</button><span class="grow" data-act="chore-who" data-id="${c.id}">${esc(c.name)}</span><span class="tag" data-act="chore-who" data-id="${c.id}" style="${who?`background:${mcolor(who)}22;color:${mcolor(who)}`:''}">${who?esc(mname(who)):'Personne'}</span></div>`}).join(''):'<div class="sub">Rien à faire ce jour</div>'}</div>`;
 }
 function weekView(days){
   return days.map(d=>{const day=S.days[d]||{};const out=members().filter(x=>day.pres?.[x.id]?.s==='out').map(x=>x.name);
     const yes=members().filter(x=>day.meals?.soir?.r?.[x.id]==='y').length;
-    const cars=entries(day.cars),evs=entries(day.ev);
+    const cars=itemsOn('car',d),evs=itemsOn('ev',d);
     return`<div class="card" data-act="goto" data-d="${d}" style="cursor:pointer"><h2>${DJC[parse(d).getDay()]} ${parse(d).getDate()}${d===todayStr()?' · aujourd\'hui':''}</h2>
     <div>🍽️ ${day.meals?.soir?.menu?esc(day.meals.soir.menu):'<span class="sub">pas de menu</span>'} <span class="tag">${yes}</span></div>
     ${out.length?`<div class="sub">Absents : ${esc(out.join(', '))}</div>`:''}
@@ -210,6 +237,7 @@ function settingsView(){
   return`<div class="card"><h2>Moi</h2><div class="row" data-act="switch"><span class="grow">Je suis <b>${esc(mname(S.me))}</b></span><span class="link">Changer</span></div></div>
   <div class="card"><h2>Famille<button class="link" data-act="member-add">+ Membre</button></h2>${members().map(m=>`<div class="row" data-act="member-edit" data-id="${m.id}"><span class="dot" style="background:${mcolor(m.id)}"></span><span class="grow">${esc(m.name)}</span><span class="link">Modifier</span></div>`).join('')}</div>
   <div class="card"><h2>Tâches récurrentes<button class="link" data-act="chore-add">+ Tâche</button></h2>${chores().filter(c=>!c.date).map(c=>`<div class="row" data-act="chore-edit" data-id="${c.id}"><span class="grow">${esc(c.name)}<div class="sub">${(c.days||[]).length===7?'Tous les jours':(c.days||[]).map(d=>DJC[d]).join(', ')} · ${(c.rot||[]).map(mname).join(' → ')||'sans rotation'}</div></span><span class="link">Modifier</span></div>`).join('')||'<div class="sub">Aucune</div>'}</div>
+  <div class="card"><h2>Répétitions</h2>${recs().map(r=>`<div class="row" data-act="rec-open" data-id="${r.id}"><span class="grow">${esc(r.kind==='car'?'🚗 '+mname(r.who):r.title)}<div class="sub">${r.days.map(d=>DJC[d]).join(', ')}</div></span><span class="link">Voir</span></div>`).join('')||'<div class="sub">Aucune. Ajoutez-en depuis une voiture ou un événement (« Répéter chaque semaine »).</div>'}</div>
   <div class="card"><h2>Partager</h2><button class="pri" data-act="share" style="width:100%">Copier le lien d'invitation</button><div class="note">Envoyez ce lien : la personne l'ouvre, choisit son prénom, c'est tout. Sur téléphone : « Ajouter à l'écran d'accueil ».</div></div>
   <div class="card"><h2>Importer un agenda</h2><input type="file" id="ics" accept=".ics,text/calendar"><div class="note">Exportez votre agenda (Google, Apple, Outlook) en fichier .ics puis choisissez-le ici. Les événements sont ajoutés aux jours concernés.</div></div>
   ${cloud?'':'<div class="card"><b>Mode démo</b><div class="note">Les données restent sur cet appareil. Pour partager entre plusieurs appareils, suivez GUIDE.md (config Firebase).</div></div>'}
@@ -294,6 +322,8 @@ const acts={
   'ev-add':()=>evSheet(),
   'ev-edit':el=>{el.closest('.ov')?.remove();evSheet(el.dataset.id)},
   'ev-open':el=>evOpen(el.dataset.id),
+  'rec-open':el=>recOpen(el.dataset.id),
+  'rec-skip':el=>{patchDay(S.date,{skip:{[el.dataset.id]:true}});el.closest('.ov').remove()},
   'ev-join':el=>{const id=el.dataset.id,v=el.dataset.v;patchDay(S.date,{ev:{[id]:{r:{[S.me]:v==='x'?DEL:v}}}});el.closest('.ov').remove()},
   done:el=>{const id=el.dataset.id,on=S.days[S.date]?.done?.[id];patchDay(S.date,{done:{[id]:on?DEL:true}})},
   'chore-who':el=>{const id=el.dataset.id,c=S.set.chores[id],cur=assignee({id,...c},S.date,S.days[S.date]);
@@ -307,8 +337,9 @@ const acts={
   share:async()=>{const url=location.origin+location.pathname+'#f='+S.fam;try{await navigator.clipboard.writeText(url);alert('Lien copié :\n'+url)}catch(e){prompt('Copiez ce lien :',url)}}
 };
 function carSheet(id){const c=id?{id,...S.days[S.date].cars[id]}:{who:S.me};
-  sheet('Voiture',`<label>Qui ?</label><select name="w">${memberOpts(c.who)}</select><label>De</label><input type="time" name="f" value="${c.from||''}"><label>À</label><input type="time" name="t" value="${c.to||''}"><label>Note (destination…)</label><input type="text" name="n" value="${esc(c.note||'')}">`,
-  {onSave:f=>patchDay(S.date,{cars:{[id||uid()]:{who:f.get('w'),from:f.get('f'),to:f.get('t'),note:f.get('n')}}}),onDelete:id?()=>patchDay(S.date,{cars:{[id]:DEL}}):null})}
+  sheet('Voiture',`<label>Qui ?</label><select name="w">${memberOpts(c.who)}</select><label>De</label><input type="time" name="f" value="${c.from||''}"><label>À</label><input type="time" name="t" value="${c.to||''}"><label>Note (destination…)</label><input type="text" name="n" value="${esc(c.note||'')}">${id?'':repeatPick()}`,
+  {onSave:f=>{const d={who:f.get('w'),from:f.get('f'),to:f.get('t'),note:f.get('n')},rd=f.getAll('rd').map(Number);
+    if(!id&&rd.length)createRec('car',d,rd);else patchDay(S.date,{cars:{[id||uid()]:d}})},onDelete:id?()=>patchDay(S.date,{cars:{[id]:DEL}}):null})}
 function evOpen(id){const e={id,...S.days[S.date].ev[id]},r=e.r||{},my=r[S.me]||'';
   sheet(e.title,`<div class="sub">${esc(e.time||'Toute la journée')}${e.note?' · '+esc(e.note):''}</div><div class="sub">Créé par ${esc(mname(e.who))}</div>
   <div class="chips">${members().map(m=>`<span class="chip ${r[m.id]||''}">${esc(m.name)}</span>`).join('')}</div>
@@ -316,8 +347,9 @@ function evOpen(id){const e={id,...S.days[S.date].ev[id]},r=e.r||{},my=r[S.me]||
   <div class="btns" style="justify-content:stretch"><button type="button" class="pri" data-act="ev-join" data-id="${id}" data-v="y" style="flex:1">${my==='y'?'✓ ':''}Je participe</button><button type="button" class="ghost" data-act="ev-join" data-id="${id}" data-v="n" style="flex:1">${my==='n'?'✓ ':''}Je ne viens pas</button></div>
   <div class="btns" style="margin-top:8px">${my?`<button type="button" class="link" data-act="ev-join" data-id="${id}" data-v="x">Effacer ma réponse</button>`:''}<button type="button" class="link" data-act="ev-edit" data-id="${id}">Modifier</button></div>`)}
 function evSheet(id){const e=id?{id,...S.days[S.date].ev[id]}:{};
-  sheet(id?'Modifier l\'événement':'Événement',`<label>Titre</label><input type="text" name="t" value="${esc(e.title||'')}" required><label>Heure (facultatif)</label><input type="time" name="h" value="${e.time||''}"><label>Note</label><input type="text" name="n" value="${esc(e.note||'')}"><div class="note">Les autres pourront toucher l'événement pour dire « je participe ». Sans participant, il reste perso.</div>`,
-  {onSave:f=>patchDay(S.date,{ev:{[id||uid()]:id?{title:f.get('t'),time:f.get('h'),note:f.get('n')}:{title:f.get('t'),time:f.get('h'),note:f.get('n'),who:S.me,r:{[S.me]:'y'}}}}),onDelete:id?()=>patchDay(S.date,{ev:{[id]:DEL}}):null})}
+  sheet(id?'Modifier l\'événement':'Événement',`<label>Titre</label><input type="text" name="t" value="${esc(e.title||'')}" required><label>Heure (facultatif)</label><input type="time" name="h" value="${e.time||''}"><label>Note</label><input type="text" name="n" value="${esc(e.note||'')}">${id?'':repeatPick()}<div class="note">Les autres pourront toucher l'événement pour dire « je participe ». Sans participant, il reste perso.</div>`,
+  {onSave:f=>{const rd=f.getAll('rd').map(Number),b={title:f.get('t'),time:f.get('h'),note:f.get('n')};
+    if(id)patchDay(S.date,{ev:{[id]:b}});else{const n={...b,who:S.me,r:{[S.me]:'y'}};if(rd.length)createRec('ev',n,rd);else patchDay(S.date,{ev:{[uid()]:n}})}},onDelete:id?()=>patchDay(S.date,{ev:{[id]:DEL}}):null})}
 function choreSheet(id){const c=id?S.set.chores[id]:{name:'',days:[0,1,2,3,4,5,6],rot:[]};
   sheet(id?'Modifier la tâche':'Nouvelle tâche',`<label>Nom</label><input type="text" name="n" value="${esc(c.name)}" required><label>Jours</label><div class="pick">${DJC.map((d,i)=>`<label><input type="checkbox" name="d" value="${i}" ${(c.days||[]).includes(i)?'checked':''}><span>${d}</span></label>`).join('')}</div><label>Rotation (qui à tour de rôle)</label>${memberPick('r',c.rot||[])}<div class="note">Plusieurs personnes cochées = elles se relaient automatiquement. On peut toujours changer qui le fait un jour précis.</div>`,
   {onSave:f=>{const days=f.getAll('d').map(Number),rot=f.getAll('r'),k=id||uid();patchSet({chores:{[k]:{name:f.get('n'),days,rot}}});S.set.chores[k]={name:f.get('n'),days,rot};render()},onDelete:id?()=>{patchSet({chores:{[id]:DEL}});delete S.set.chores[id];render()}:null})}
