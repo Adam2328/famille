@@ -233,8 +233,9 @@ function createFamily(){
   S.fam=uid()+uid()+uid();ls.set('fam',S.fam);
   const chores={};
   [['Vaisselle',[0,1,2,3,4,5,6]],['Chaussettes et caleçons',[1]],['Sortir les poubelles',[2,5]]].forEach(([name,days])=>chores[uid()]={name,days,rot:[]});
-  S.set={members:{},chores};
-  store.patch(P.set(),{chores});startFamily();
+  const members={};['Gilles','Stéphanie','Adam','Harry','Alan'].forEach((name,i)=>members[uid()]={name,n:i});
+  S.set={members,chores};
+  store.patch(P.set(),{chores,members});startFamily();
 }
 
 /* ============ Fenêtres ============ */
